@@ -114,19 +114,21 @@ def scientific_validation_node(state: AgentState) -> dict:
 
 
 def safety_agent_node(state: AgentState) -> dict:
-    user_prompt = (
-        f"Grade Level: {state.request.grade_level}\n"
-        f"Teacher Safety Restrictions: {state.request.safety_restrictions}\n\n"
-        f"Proposed Experiment:\n{state.experiment_plan.model_dump_json(indent=2) if state.experiment_plan else 'None'}"
-    )
-    result = call_structured_llm(
-        SAFETY_AGENT_PROMPT,
-        user_prompt,
-        SafetyValidationResult,
-        model=PRIMARY_MODEL,
-        temperature=0.1,
-    )
-    return {"safety_validation": result}
+  user_prompt = (
+      f"Grade Level: {state.request.grade_level}\n"
+      f"Requested Topic: {state.request.topic}\n"
+      f"Requested Materials: {[m.name for m in state.request.available_materials]}\n"
+      f"Teacher Safety Restrictions: {state.request.safety_restrictions}\n\n"
+      f"Proposed Experiment:\n{state.experiment_plan.model_dump_json(indent=2) if state.experiment_plan else 'None'}"
+  )
+  result = call_structured_llm(
+      SAFETY_AGENT_PROMPT,
+      user_prompt,
+      SafetyValidationResult,
+      model=PRIMARY_MODEL,
+      temperature=0.1,
+  )
+  return {"safety_validation": result}
 
 
 def replanning_node(state: AgentState) -> dict:
