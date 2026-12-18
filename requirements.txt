@@ -1,0 +1,7 @@
+
+pydantic
+google-genai
+groq
+python-dotenv
+reportlab
+pytest
