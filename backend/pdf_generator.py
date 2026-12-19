@@ -13,11 +13,8 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
-
-# Teacher approval note PRD ke mutabiq HAMESHA PDF me chhapta hai.
-# Agar AI ne note nahi diya to ye default use hoga.
 DEFAULT_APPROVAL_NOTE = (
-    "MANDATORY: This AI-generated plan requires teacher review, approval, "
+    " This AI-generated plan requires teacher review, approval, "
     "and active classroom supervision before execution."
 )
 
