@@ -1,6 +1,10 @@
+
 from backend.pdf_generator import generate_experiment_pdf
 from backend.pipeline import run_checks
+
 APPROVED = "APPROVED_FOR_TEACHER"
+
+
 def create_teacher_pdf(request, plan, output, final_status, assessment=None, reviewed=False):
     """
     request     : TeacherRequest ka dict (request.model_dump())
@@ -30,6 +34,7 @@ def create_teacher_pdf(request, plan, output, final_status, assessment=None, rev
         resources=checks["resources"],
         request={"grade": experiment.grade, "topic": experiment.topic},
         reviewed=reviewed,
+        unchecked_materials=checks["unparsed_required"],
     )
 
     return {"output": output, "checks": checks}

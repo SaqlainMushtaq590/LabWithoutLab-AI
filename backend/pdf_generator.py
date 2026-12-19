@@ -294,6 +294,17 @@ def _add_resources_section(story, resources, styles):
     story.append(Paragraph(_safe(verdict), styles["body"]))
 
 
+def _add_unchecked_section(story, names, styles):
+    """Jo materials parse nahi hue, unhe chhupate nahi: alag list mein dikhate hain."""
+    _heading(story, "Not Checked (could not be read)", styles)
+    story.append(Paragraph(
+        _safe("These materials could not be checked against the classroom stock. "
+              "Please verify them manually."),
+        styles["body"],
+    ))
+    _bullets(story, names, styles)
+
+
 def _add_budget_section(story, budget, styles):
     """calculate_budget() ke result ki table aur summary."""
     _heading(story, "Budget (PKR)", styles)
@@ -401,6 +412,7 @@ def generate_experiment_pdf(
     resources=None,
     request=None,
     reviewed=False,
+    unchecked_materials=None,
 ):
     """
     Experiment plan ka PDF banata hai (abhi sirf English).
@@ -417,6 +429,8 @@ def generate_experiment_pdf(
         reviewed    : False -> header me "DRAFT / Teacher review required"
                       True  -> "Teacher self-review confirmed"
                       (teacher ka khud confirm karna, safety certificate nahi)
+        unchecked_materials : optional list of str, wo materials jo parse nahi hue
+                      aur isliye check nahi ho sake ("Not Checked" section me dikhte hain)
 
     Output: wahi `output` wapas milta hai.
 
@@ -433,6 +447,9 @@ def generate_experiment_pdf(
 
     if resources:
         _add_resources_section(story, resources, styles)
+
+    if unchecked_materials:
+        _add_unchecked_section(story, unchecked_materials, styles)
 
     if budget:
         _add_budget_section(story, budget, styles)
