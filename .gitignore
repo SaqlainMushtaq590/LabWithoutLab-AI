@@ -1,0 +1,11 @@
+.venv/
+.env
+.streamlit/secrets.toml
+__pycache__/
+*.pyc
+*.db
+.pytest_cache/
+*.sqlite*
+.env.*
+!.env.example
+*.db-*
