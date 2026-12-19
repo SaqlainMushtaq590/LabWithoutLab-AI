@@ -20,7 +20,7 @@ def make_plan(**overrides):
 def make_assessment():
     return {
         "worksheet_title": "Reaction Worksheet",
-        "student_instructions": ["Work in your group."],
+               "student_instructions": "Work in your group.",
         "observation_table_prompts": ["What did you see?"],
         "short_answer_questions": ["Why did bubbles form?"],
         "quiz": [
