@@ -1,5 +1,7 @@
+.venv/
 .env
-venv/
 __pycache__/
 *.pyc
-.vscode/
+.streamlit/secrets.toml
+.pytest_cache/
+*.db
