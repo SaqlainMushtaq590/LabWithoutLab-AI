@@ -1,3 +1,5 @@
+import pytest
+
 from backend.schemas import ExperimentRequest
 
 from database.experiment_repository import (
@@ -7,6 +9,9 @@ from database.experiment_repository import (
 )
 
 from database.connection import get_connection
+
+# Is file ke har test ke liye temporary DB (conftest.py ka temp_db fixture)
+pytestmark = pytest.mark.usefixtures("temp_db")
 
 
 def create_test_experiment():
