@@ -72,3 +72,27 @@ def test_empty_topic():
 
     with pytest.raises(ValidationError):
         ExperimentRequest(**data)
+
+
+def test_negative_material_cost():
+    data = valid_teacher_data()
+    data["materials"][0]["estimated_unit_cost_pkr"] = -50
+
+    with pytest.raises(ValidationError):
+        ExperimentRequest(**data)
+
+
+def test_material_cost_defaults_to_zero():
+    data = ExperimentRequest(**valid_teacher_data())
+
+    # valid_teacher_data() me kisi material ki cost nahi di gayi
+    assert data.materials[0].estimated_unit_cost_pkr == 0.0
+
+
+def test_material_cost_is_stored():
+    data = valid_teacher_data()
+    data["materials"][0]["estimated_unit_cost_pkr"] = 50
+
+    request = ExperimentRequest(**data)
+
+    assert request.materials[0].estimated_unit_cost_pkr == 50
