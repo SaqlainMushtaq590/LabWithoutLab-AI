@@ -1,6 +1,6 @@
 # Backend (Member 3): kaise use karein
 
-Use core.bridge.agent_request(form) and core.bridge.catalog_plan(form, item) for catalog activities.
+Yeh modules plain Python dicts lete hain. `src.agents` import NAHI karte (kyunke `src/agents/llm.py` import par Groq key mangta hai). Caller ko bas `model_dump()` dena hai.
 
 ## Do functions jo team ko chahiye
 
@@ -42,15 +42,21 @@ pdf_bytes = buffer.getvalue()   # Streamlit st.download_button ke liye
 | `available_materials` (`quantity` string, unit nahi) | `materials` (`quantity` float + `unit`) |
 | `max_budget_pkr`, `num_students`, `duration_minutes` | `budget`, `students`, `duration` |
 
-## Resource and budget checks
+## Faislay aur hadood (zaroor padho)
 
-Quantities cover the entire class. Combine repeated items and convert compatible units before comparing.
-Only missing amounts with a confirmed quote enter the bill. An empty purchase_prices list forbids purchases.
-For older agent requests without purchase_prices, a positive estimated unit cost acts as a quote.
-A blank price never implies a free item. The app counts water in mL and does not buy water.
+- **Budget** sirf plan ke required materials par nikalta hai (quantity plan se, unit cost teacher ki list se). Cost na mile to 0 aur `materials_without_cost` mein warning.
+- **`required_materials` abhi free-text strings hain** (jaise `"6 clear plastic bottles"`). Adapter `"<number> [unit] <name>"` format parse karta hai. Jo parse na ho (`"a pinch of salt"`, `"2-3 balloons"`) woh `unparsed_required` mein aata hai aur PDF mein "Not Checked" section mein dikhta hai. `is_ok` us par False hota hai.
+- Request quantity **puri class ka total** maani jati hai (per-group nahi).
+- Naam/unit match: lowercase aur spaces saaf, **plural ya spelling fuzzy match nahi** ("bottle" aur "bottles" alag hain).
+- **PDF abhi sirf English** (Helvetica). Urdu plan ka PDF baad ka kaam hai.
+- `create_teacher_pdf` `APPROVED_FOR_TEACHER` ke ilawa par `ValueError` deta hai aur kuch nahi likhta.
+- Galat request (grade 5-10 se bahar, negative budget, saare materials ki quantity na samajh aana) par `pydantic.ValidationError` aata hai. Grade mein number na ho to `ValueError`. Caller ko pakadna chahiye.
+- Team se maangi gayi madad: agar `ExperimentPlan.required_materials` structured (`name`, `quantity` total, `unit`) ho jaye to parsing ki zaroorat nahi, adapter dicts ko seedha use karta hai.
 
-An unparsed requirement, an incompatible unit, an unpurchasable shortage or an excessive bill blocks the
-backend report even when a caller claims approval. Apply the complete workflow for grade, duration,
-restrictions, safety and science review. The Streamlit user interface uses ui/printout.py.
+## Tests chalana
 
-Run python -m pytest -q from the project root after installing requirements-dev.txt.
+```powershell
+python -m pytest -q
+```
+
+Koi API key ya asli database nahi chahiye (repository tests temporary DB par chalte hain).

@@ -29,12 +29,6 @@ def load_catalog(path=DATA):
         for name,qty in row["materials"].items():
             if name not in MATERIALS or type(qty) is not int or qty < 1:
                 raise ValueError(f"Check material {name} in {key}")
-        for field in ("objectives", "procedure", "precautions"):
-            if not isinstance(row[field], list) or not all(isinstance(v, str) and v.strip() for v in row[field]):
-                raise ValueError(f"Invalid {field} in {key}")
-        for material, tag in {"balloons":"latex", "water_ml":"water", "magnets":"magnets"}.items():
-            if material in row["materials"] and tag not in row["tags"]:
-                raise ValueError(f"Missing {tag} tag in {key}")
         Worksheet(questions=row["questions"])
         found[key] = row
     return found

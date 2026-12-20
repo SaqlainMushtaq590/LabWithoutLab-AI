@@ -1,40 +1,17 @@
 import json
-import math
 import os
 from typing import Type, TypeVar
 from dotenv import load_dotenv
 from groq import Groq
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 load_dotenv()
 
 T = TypeVar("T", bound=BaseModel)
 
-class ModelFailure(RuntimeError):
-    """Expose only a safe error category and optional status code."""
-    def __init__(self, error):
-        self.invalid_response = isinstance(error, (ValidationError, json.JSONDecodeError))
-        self.status_code = getattr(error, "status_code", None)
-        self.retry_after = None
-        if self.status_code == 429:
-            # Read only the numeric delay. Never retain a response, request or key.
-            headers = getattr(getattr(error, "response", None), "headers", {}) or {}
-            try:
-                delay = float(headers.get("retry-after", headers.get("Retry-After")))
-                if math.isfinite(delay) and delay >= 0:
-                    self.retry_after = max(1, math.ceil(delay))
-            except (TypeError, ValueError, OverflowError):
-                pass
-        super().__init__("Model call failed: " + type(error).__name__)
+_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
-
-def _client():
-    key = os.getenv("GROQ_API_KEY", "").strip()
-    if not key:
-        raise RuntimeError("Groq is not configured")
-    return Groq(api_key=key, timeout=32.0, max_retries=0)
-
-PRIMARY_MODEL = os.getenv("GROQ_MODEL_PRIMARY") or os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b"
+PRIMARY_MODEL = os.getenv("GROQ_MODEL_PRIMARY", "openai/gpt-oss-120b")
 FAST_MODEL = os.getenv("GROQ_MODEL_FAST", "openai/gpt-oss-20b")
 
 
@@ -45,18 +22,17 @@ def call_structured_llm(
     *,
     model: str = PRIMARY_MODEL,
     temperature: float = 0.3,
-    max_retries: int = 0,
+    max_retries: int = 2,
 ) -> T:
     """
     Calls Groq API and returns a validated Pydantic object matching `response_model`.
     """
-    client = _client()
     schema = response_model.model_json_schema()
     last_error = None
 
     for _ in range(max_retries + 1):
         try:
-            completion = client.chat.completions.create(
+            completion = _client.chat.completions.create(
                 model=model,
                 temperature=temperature,
                 messages=[
@@ -77,7 +53,7 @@ def call_structured_llm(
             return response_model.model_validate(data)
         except Exception as exc:
             last_error = exc
-            if getattr(exc, "status_code", None) == 429:
-                break
 
-    raise ModelFailure(last_error) from None
+    raise RuntimeError(
+        f"Failed to get valid {response_model.__name__} from Groq after {max_retries + 1} attempts: {last_error}"
+    )

@@ -85,20 +85,22 @@ def test_pending_plan_raises():
         create_teacher_pdf(make_request(), make_plan(), io.BytesIO(), "PENDING")
 
 
-def test_unfunded_shortage_blocks_even_an_approved_pdf():
+def test_shortage_still_builds_pdf_but_reports_not_ok():
     buffer = io.BytesIO()
-    with pytest.raises(ValueError, match="short by"):
-        create_teacher_pdf(make_request(purchase_prices=[]), make_plan(["20 baking soda"]),
-                           buffer, "APPROVED_FOR_TEACHER")
-    assert not buffer.getvalue()
+    result = create_teacher_pdf(
+        make_request(), make_plan(["20 baking soda"]), buffer, "APPROVED_FOR_TEACHER"
+    )
+    assert buffer.getvalue().startswith(b"%PDF")
+    assert result["checks"]["is_ok"] is False
+    assert result["checks"]["resources"]["shortages"] == ["baking soda"]
 
 
-def test_unparsed_required_blocks_export():
-    buffer = io.BytesIO()
-    with pytest.raises(ValueError, match="a pinch of salt"):
-        create_teacher_pdf(make_request(), make_plan(["6 baking soda", "a pinch of salt"]),
-                           buffer, "APPROVED_FOR_TEACHER")
-    assert not buffer.getvalue()
+def test_unparsed_required_is_available_to_caller():
+    result = create_teacher_pdf(
+        make_request(), make_plan(["6 baking soda", "a pinch of salt"]),
+        io.BytesIO(), "APPROVED_FOR_TEACHER",
+    )
+    assert result["checks"]["unparsed_required"] == ["a pinch of salt"]
 
 
 def test_invalid_request_raises_validation_error():

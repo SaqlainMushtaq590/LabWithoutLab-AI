@@ -50,19 +50,8 @@ def create_tables():
                 ADD COLUMN estimated_unit_cost_pkr REAL NOT NULL DEFAULT 0.0
             """)
 
-        fields = {r["name"] for r in connection.execute("PRAGMA table_info(experiments)")}
-        if "safety_restrictions" not in fields:
-            connection.execute("ALTER TABLE experiments ADD COLUMN safety_restrictions TEXT NOT NULL DEFAULT '[]'")
-        connection.execute("""
-            CREATE TABLE IF NOT EXISTS reviewed_plans (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                session_id TEXT NOT NULL, summary TEXT NOT NULL,
-                payload TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        connection.execute("CREATE INDEX IF NOT EXISTS plans_by_session ON reviewed_plans(session_id, id)")
         connection.commit()
-
+        print("Database tables created/updated successfully!")
 
     except Exception:
         connection.rollback()

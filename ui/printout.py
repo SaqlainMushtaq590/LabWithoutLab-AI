@@ -24,11 +24,7 @@ def make_pdf(result: dict, reviewed=False) -> bytes:
     check = result["validation"]
     if not check["feasible"]:
         raise ValueError("Cannot export an infeasible plan.")
-    if result.get("mode") in {"AI design", "Local example"} and (not reviewed or result.get("status") != "READY_FOR_REVIEW"):
-        raise ValueError("Review the activity before export.")
-    item = result.get("experiment") or CATALOG[result["candidate"]]
-    if item["id"] != result["candidate"]:
-        raise ValueError("The experiment changed.")
+    item = CATALOG[result["candidate"]]
     request = result["request"]
     questions = result.get("questions", [])
     buffer = io.BytesIO()
@@ -95,14 +91,8 @@ def make_pdf(result: dict, reviewed=False) -> bytes:
             story.append(para(f"{n}.  {text}"))
 
     section("Teacher plan", item["title"])
-    format_label = "1 teacher demonstration" if request.get("arrangement") == "demo" else f"{check['groups']} groups"
-    story.append(para(f"{request['students']} students    /    {format_label}    /    "
+    story.append(para(f"{request['students']} students    /    {check['groups']} groups    /    "
                       f"{item['minutes']} minutes    /    Estimated extra cost  PKR {check['cost']:,.2f}", small))
-    if item.get("inquiry"):
-        story.append(para("Investigation question", heading))
-        story.append(para(item["inquiry"]))
-        for field_title, key in [("Change", "change"), ("Keep the same", "keep_same"), ("Observe", "observe")]:
-            story.append(para(field_title + " - " + item[key]))
     story.append(para("Learning objectives", heading))
     numbered(item["objectives"])
     story.append(para("Materials for the class", heading))
@@ -155,10 +145,9 @@ def make_pdf(result: dict, reviewed=False) -> bytes:
         story.append(para(result["assessment_source"], small))
     for n, q in enumerate(questions, 1):
         story.append(KeepTogether([para(f"{n}.  {q['question']}", question), para(q["answer"])]))
-    story.append(para("Reference" if item.get("source_url") else "Source and limits", heading))
+    story.append(para("Reference", heading))
     story.append(para(item["source_name"], small))
-    if item.get("source_url"):
-        story.append(para(item["source_url"], small))
+    story.append(para(item["source_url"], small))
     story.append(para("Before class", heading))
     story.append(para("Check scientific accuracy, equipment, prices, supervision and safety conditions. "
                       "AI output and automated checks cannot certify safety.", small))

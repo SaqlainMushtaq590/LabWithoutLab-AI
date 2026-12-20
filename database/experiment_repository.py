@@ -1,10 +1,7 @@
-import json
-from database.db_setup import create_tables
 from database.connection import get_connection
 
 
 def save_experiment(experiment):
-    create_tables()
     connection = get_connection()
 
     try:
@@ -18,9 +15,9 @@ def save_experiment(experiment):
                 budget,
                 students,
                 duration,
-                preferred_language, safety_restrictions
+                preferred_language
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 experiment.grade,
@@ -29,7 +26,7 @@ def save_experiment(experiment):
                 experiment.budget,
                 experiment.students,
                 experiment.duration,
-                experiment.preferred_language, json.dumps(experiment.safety_restrictions)
+                experiment.preferred_language
             )
         )
 
@@ -69,7 +66,6 @@ def save_experiment(experiment):
 
 def get_all_experiments():
     """Retrieve all saved experiments with their materials."""
-    create_tables()
     connection = get_connection()
 
     try:
@@ -85,7 +81,6 @@ def get_all_experiments():
 
         for experiment in experiments:
             experiment_data = dict(experiment)
-            experiment_data["safety_restrictions"] = json.loads(experiment_data["safety_restrictions"])
 
             materials = connection.execute(
                 """
@@ -110,7 +105,6 @@ def get_all_experiments():
 
 def get_experiment_by_id(experiment_id):
     """Retrieve one experiment by its ID, including its materials."""
-    create_tables()
     connection = get_connection()
 
     try:
@@ -127,7 +121,6 @@ def get_experiment_by_id(experiment_id):
             return None
 
         experiment_data = dict(experiment)
-        experiment_data["safety_restrictions"] = json.loads(experiment_data["safety_restrictions"])
 
         materials = connection.execute(
             """

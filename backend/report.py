@@ -24,8 +24,6 @@ def create_teacher_pdf(request, plan, output, final_status, assessment=None, rev
         )
 
     checks = run_checks(request, plan)
-    if not checks["is_ok"]:
-        raise ValueError(checks["feedback_for_replan"])
     experiment = checks["experiment"]
 
     generate_experiment_pdf(

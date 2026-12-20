@@ -9,12 +9,9 @@ import pandas as pd
 import streamlit as st
 
 from core.catalog import CATALOG
-from core.materials import suggestions
-from core.design import DesignSession
-from core import friction_example
 from core.schemas import MATERIALS, TOPICS
 from ui.inventory import (identify_photo, inventory_table, make_request, prepare_photo,
-                          read_table, sample_for)
+                          sample_for)
 from ui.planner import plan_class
 from ui.printout import make_pdf
 
@@ -34,7 +31,6 @@ state = st.session_state
 
 
 def clear_confirmation():
-    state.pop("design_session", None)
     state.confirmed = False
     state.teacher_reviewed = False
 
@@ -46,9 +42,6 @@ def clear_detection():
 
 def change_mode():
     state.pop("result", None)
-    state.pop("photo_pending", None)
-    state.pop("design_topic", None)
-    state.method = "Catalog"
     clear_confirmation()
     clear_detection()
 
@@ -57,49 +50,11 @@ def use_inventory(items, source):
     state.inventory = {key: items.get(key, 0) for key in MATERIALS}
     state.inventory_version = state.get("inventory_version", 0) + 1
     state.inventory_source = source
-    state.inventory_ordered = source == "photo"
     clear_confirmation()
-
-
-def change_method():
-    state.pop("result", None)
-    clear_confirmation()
-    if state.method == "AI design" and state.get("inventory_source") == "sample":
-        use_inventory({}, "manual")
-
-
-def new_photo():
-    clear_detection()
-    state.pop("result", None)
-    state.pop("design_topic", None)
-    state.photo_pending = state.get("photo") is not None
-    if state.get("inventory_source") == "sample" or state.get("inventory_ordered"):
-        use_inventory({}, "manual")
-    clear_confirmation()
-
-
-def clear_stock():
-    state.pop("result", None)
-    state.pop("design_topic", None)
-    use_inventory({}, "manual")
-
-
-def apply_scan(scan):
-    counts, other, notes, recommended = scan
-    state.method = "AI design"
-    state.photo_pending = False
-    state.pop("result", None)
-    state.pop("design_topic", None)
-    state.detection = scan
-    use_inventory(counts, "photo")
-
-
-if "new_scan" in state:
-    apply_scan(state.pop("new_scan"))
 
 
 def change_class():
-    if state.get("inventory_source") == "sample" and not state.get("photo_pending"):
+    if state.get("inventory_source") == "sample":
         use_inventory(sample_for(state.topic, state.students), "sample")
     clear_confirmation()
 
@@ -122,7 +77,7 @@ def show_photo():
     st.header(":material/photo_camera: Material photo", anchor=False)
     help_text("Use a clear photo of the supplies only. You can also enter counts by hand.")
     upload = st.file_uploader("Classroom materials", type=["jpg", "jpeg", "png"], key="photo",
-                              label_visibility="collapsed", max_upload_size=5, on_change=new_photo)
+                              label_visibility="collapsed", max_upload_size=5, on_change=clear_detection)
     jpeg = None
     if upload is not None:
         try:
@@ -130,41 +85,32 @@ def show_photo():
             st.image(jpeg, width=190)
         except Exception:
             st.warning("Choose a valid JPG or PNG up to 5 MB and 20 megapixels.")
-    if jpeg and state.get("photo_pending"):
-        st.caption("Identifying replaces the table and clears prices. Check the new counts before planning.")
     if st.button("Identify materials", icon=":material/document_scanner:", width="stretch",
                  disabled=jpeg is None):
-        # A failed second scan must never leave an earlier lesson ready for export.
-        new_photo()
+        clear_detection()
         with st.spinner("Identifying materials…"):
             try:
-                scan = identify_photo(jpeg)
+                state.detection = identify_photo(jpeg)
             except Exception:
                 state.vision_error = True
-            else:
-                state.new_scan = scan
-                state.pop("vision_error", None)
-                st.rerun()
     if state.get("vision_error"):
-        st.warning("Could not read the photo. Retry or remove the image to enter items manually.")
+        st.warning("The photo could not be analyzed. Check the vision model and connection, or use manual entry.")
     if "detection" in state:
-        counts, other, notes, _ = state.detection
-        if counts and state.inventory_source == "photo":
-            st.success(f"Inventory updated with {len(counts)} material types. Check the table.")
-        elif not counts:
-            st.info("No supported counts were clear. Enter quantities in the table to continue.")
-        if counts or other or notes:
-            with st.expander("Photo details", expanded=False):
-                if counts:
-                    st.markdown("**Original estimates**")
-                    for key, count in counts.items():
-                        st.text(f"{MATERIALS[key]} · {count}")
-                if other:
-                    st.markdown("**Unconfirmed or unsupported**")
-                    for line in other:
-                        st.text(line)
-                if notes:
-                    st.text(notes)
+        counts, other, notes = state.detection
+        if counts:
+            st.markdown("**Estimated counts**")
+            for key, count in counts.items():
+                st.write(f"{MATERIALS[key]} · {count}")
+            help_text("This replaces counts and clears prices. Check types, sizes and counts. Add water manually.")
+            st.button("Apply estimates", on_click=use_inventory, args=(counts, "photo"), width="stretch")
+        else:
+            st.info("No clear catalog counts were found. Please enter quantities manually.")
+        if other:
+            with st.expander("Other items or uncertain counts", expanded=True):
+                for line in other:
+                    st.text(line)
+        if notes:
+            st.text(notes)
     with st.container(key="privacy"):
         help_text("Identify sends the photo to Groq. Keep faces and personal information out of the frame.")
 
@@ -177,21 +123,7 @@ with st.sidebar:
             st.html(brand())
     with st.container(key="class_title"):
         st.header(":material/tune: Classroom settings", anchor=False)
-    live = st.toggle("AI planning, photos & worksheets", key="live", disabled=not HAS_KEY,
-                     value=False, on_change=change_mode) and HAS_KEY
-    if live:
-        st.radio("Lesson source", ["Catalog", "AI design"], key="method",
-                 horizontal=True, on_change=change_method)
-    dynamic = bool(live and state.get("method") == "AI design")
-    arrangement = None
-    if dynamic:
-        st.caption("Choose a suggested topic below the inventory.")
-        arrangement = st.selectbox("Class format", ["demo", "groups"], key="arrangement",
-                                   format_func=lambda k: "Teacher demonstration" if k == "demo" else "Groups of up to five",
-                                   on_change=clear_confirmation)
-        topic = None
-    else:
-        topic = st.selectbox("Science topic", TOPICS, key="topic", on_change=change_class)
+    topic = st.selectbox("Science topic", TOPICS, key="topic", on_change=change_class)
     grade = st.selectbox("Grade", list(range(5, 11)), index=2, key="grade", on_change=clear_confirmation)
     students = st.number_input("Students", 1, 120, 30, step=1, key="students", on_change=change_class)
     duration = st.number_input("Class time (minutes)", 10, 120, 40, step=5, on_change=clear_confirmation)
@@ -200,12 +132,14 @@ with st.sidebar:
         format_func=lambda key: {"latex": "Latex balloons", "water": "Water activities",
                                  "magnets": "Magnets"}[key],
         placeholder="Select restrictions", on_change=clear_confirmation)
+    live = st.toggle("AI photos & worksheets", key="live", disabled=not HAS_KEY,
+                     value=False, on_change=change_mode) and HAS_KEY
     with st.popover("Teacher guide", icon=":material/help_outline:", width="stretch"):
         st.markdown("**Planning a class**")
-        st.write("Catalog uses example counts until you edit them. AI design starts with real supplies. Identify materials replaces the table. Enter totals for the whole class, including water in mL.")
+        st.write("Choose a topic. The example stock scales with your class until you edit it. Enter totals for all groups, with water in mL.")
         st.write("Use a blank price if you cannot obtain more. A price of 0 means extra units are free. Water must be on hand.")
-        st.write("AI design creates a new investigation. One demonstration uses one set of supplies. A group activity needs one set per group. Replan requests a different design.")
-        st.write("A new photo removes the previous result. A failed scan never supplies example stock. Verify estimates, restrictions, equipment and the science before teaching.")
+        st.write("After a change, confirm the counts again. Replan checks your last activity before trying an alternative.")
+        st.write("Plans use the local science catalog. The optional AI switch enables Groq photo recognition and worksheet questions.")
         if not HAS_KEY:
             st.caption("To enable AI, set GROQ_API_KEY privately on the server and restart Streamlit. Manual planning needs no key.")
         st.warning("A teacher must review all materials and supervise the class.")
@@ -214,32 +148,11 @@ with st.sidebar:
             for entry in state.history:
                 st.write(entry)
             if st.button("Clear history"):
-                if state.get("history_id"):
-                    from database.history import clear
-                    try:
-                        clear(state.history_id)
-                    except Exception:
-                        st.warning("Server copies could not be removed. Try again later.")
-                        st.stop()
                 state.history = []
                 st.rerun()
 
-    if state.get("history_id"):
-        with st.expander("Server copies for this session"):
-            from database.history import recent
-            try:
-                for row in recent(state.history_id):
-                    st.download_button("Download " + row["summary"], row["payload"],
-                                       file_name=f"lesson-{row['id']}.json", mime="application/json",
-                                       key=f"history_{row['id']}", on_click="ignore")
-            except Exception:
-                st.warning("Server history is unavailable. You can still plan a lesson.")
-
 if "inventory" not in state:
-    if dynamic:
-        use_inventory({}, "manual")
-    else:
-        use_inventory(sample_for(topic, students), "sample")
+    use_inventory(sample_for(topic, students), "sample")
 
 mobile = brand()
 if LOGO.is_file():
@@ -255,7 +168,7 @@ st.html(f"""
     <div class="lwl-tip">Open the sidebar to change grade, topic or budget.</div>
 </div>
 """)
-if not CATALOG and not dynamic:
+if not CATALOG:
     st.error("The science catalog is missing. Check data/experiments.json in the project.")
     st.stop()
 
@@ -264,7 +177,7 @@ with st.container(key="input_row"):
     with left, st.container(key="photo_panel", border=True):
         if live:
             show_photo()
-            help_text("Generate and Replan send class settings and confirmed supply details to Groq.")
+            help_text("Generate and Replan send the grade and catalog lesson to Groq for worksheet questions.")
         else:
             groups = (students + 4) // 5
             st.header(":material/groups: Your class", anchor=False)
@@ -278,7 +191,7 @@ with st.container(key="input_row"):
             with st.container(key="privacy"):
                 with st.expander("Use a photo", icon=":material/photo_camera:"):
                     if HAS_KEY:
-                        st.write("Turn on AI planning, photos & worksheets in the sidebar to identify materials with Groq.")
+                        st.write("Turn on AI photos & worksheets in the sidebar to identify materials with Groq.")
                     else:
                         st.write("Photo recognition needs a private Groq key on the server. You can plan with manual counts now.")
                 help_text("Local mode · No AI requests.")
@@ -288,21 +201,18 @@ with st.container(key="input_row"):
             st.header(":material/inventory_2: Material inventory", anchor=False)
             with st.container(horizontal=True, width="content"):
                 st.button("Clear", key="clear", type="tertiary", help="Set all counts to zero and clear prices",
-                          on_click=clear_stock)
-                if "detection" in state:
-                    st.button("Restore photo", key="restore", type="tertiary",
-                              on_click=use_inventory, args=(state.detection[0], "photo"))
-                elif not dynamic and not state.get("photo_pending"):
-                    st.button("Reset", key="reset", type="tertiary", help="Restore example counts for this class and clear prices",
-                              on_click=use_inventory, args=(sample_for(topic, students), "sample"))
+                          on_click=use_inventory, args=({}, "manual"))
+                st.button("Reset", key="reset", icon=":material/restart_alt:", type="tertiary",
+                          help="Restore example counts for this class and clear prices",
+                          on_click=use_inventory, args=(sample_for(topic, students), "sample"))
         if state.inventory_source == "sample":
             help_text("These are example quantities. Select a count or unit price to edit it.")
         elif state.inventory_source == "photo":
-            help_text("Photo estimates · Check type and count. Enter any water volume manually in mL.")
+            help_text("Check every estimate and enter the water volume manually in mL.")
         else:
             help_text("Enter total quantities. A blank price means you cannot buy more.")
         edited = st.data_editor(
-            inventory_table(state.inventory, prioritize=state.get("inventory_ordered", False)), hide_index=True, width="stretch", num_rows="fixed",
+            inventory_table(state.inventory), hide_index=True, width="stretch", num_rows="fixed",
             height=376, row_height=31, placeholder="–", key=f"inventory_editor_{state.inventory_version}",
             on_change=mark_edited, disabled=["id", "Material"], column_config={
                 "id": None,
@@ -313,82 +223,32 @@ with st.container(key="input_row"):
                     "PKR/unit", width=87, min_value=0, max_value=100000, step=0.01,
                     help="Optional price for each extra item. Zero means free. Water cannot be purchased.")
             })
-        if dynamic:
-            help_text("Add missing items by entering a quantity. A blank price means no extra units can be bought.")
         if pd.notna(edited.loc[edited.id == "water_ml", "Unit price (PKR)"]).any():
             st.caption("The water price is ignored. Only water already available is counted.")
 
-if state.get("photo_pending") and live:
-    st.info("Select Identify materials to use this photo, or remove the photo to plan manually.")
-    st.stop()
-
-if dynamic:
-    try:
-        counts, rates = read_table(edited)
-    except ValueError:
-        st.error("Check the quantities in the table.")
-        st.stop()
-    ranked = state.detection[3] if state.get("detection") else []
-    choices = suggestions(counts, restrictions, ranked)
-    with st.container(key="design_topics", border=True):
-        st.header(":material/experiment: Design from your materials", anchor=False)
-        if not choices:
-            st.info("No topic fits these counts yet. Add supported supplies, such as a pencil and a notebook, or check your restrictions.")
-            st.stop()
-        if state.get("design_topic") not in choices:
-            state.design_topic = next(iter(choices))
-            clear_confirmation()
-        topic_col, kit_col = st.columns([0.48, 0.52], vertical_alignment="center")
-        with topic_col:
-            topic = st.selectbox("Suggested science topics", list(choices), key="design_topic",
-                                 on_change=clear_confirmation)
-        with kit_col:
-            st.markdown("**Possible materials**")
-            st.text(" · ".join(MATERIALS[k] for k in choices[topic]))
-        if arrangement == "demo":
-            st.caption(f"Teacher demonstration · 1 shared set for {students} students. AI will draft a new investigation.")
-        else:
-            n = (students+4)//5
-            st.caption(f"{n} groups of up to five · {n} sets needed. Choose Teacher demonstration for a single shared set.")
-        if counts.get("lamps"):
-            st.warning("The inventory includes a desk lamp. Set its quantity to 0 unless a teacher confirms it is a fixed, cool LED light.")
-        if counts.get("magnets"):
-            st.caption("Confirm all magnets are large, intact classroom magnets. Remove any other magnets.")
-        if counts.get("cups") or counts.get("paper_cups"):
-            st.caption("Check the cup material. An opaque paper cup cannot stand in for a clear plastic cup.")
-
 try:
-    request = make_request(edited, grade, topic, students, duration, budget, restrictions, arrangement)
+    request = make_request(edited, grade, topic, students, duration, budget, restrictions)
 except ValueError:
     st.error("Check the table. Use whole counts from 0 to 100,000 and non-negative prices.")
     st.stop()
 
 old = state.get("result", {})
-paused = dynamic and "design_session" in state and state.design_session.matches(request)
 previous = old.get("candidate", "") if old.get("request", {}).get("topic") == topic else ""
-if dynamic:
-    previous = old.get("experiment", {}).get("title", "") if old.get("mode") == "AI design" else ""
 with st.container(key="approval", border=True, horizontal=True,
                   horizontal_alignment="distribute", vertical_alignment="center"):
     confirmed = st.checkbox("I confirm the quantities and prices.", key="confirmed")
     with st.container(horizontal=True, width="content", horizontal_alignment="right",
                       vertical_alignment="center", key="run_controls"):
         replan = previous and st.button("Replan", icon=":material/autorenew:", disabled=not confirmed,
-                                      help="Request another design using current supplies" if dynamic else "Check the previous activity with the current resources")
-        generate = st.button("Resume plan" if paused else "Generate experiment", icon=":material/arrow_forward:", icon_position="right",
+                                      help="Check the previous activity with the current resources")
+        generate = st.button("Generate experiment", icon=":material/arrow_forward:", icon_position="right",
                              type="primary", disabled=not confirmed)
 st.html('<div class="lwl-notice"><p><strong>Teacher supervision required.</strong> Review the equipment, steps and safety precautions before class.</p></div>')
 
 if generate or replan:
     state.teacher_reviewed = False
-    with st.spinner("Resuming the interrupted step…" if paused else "Checking materials and preparing the worksheet…"):
-        state.pop("result", None)
-        if dynamic:
-            if not paused:
-                state.design_session = DesignSession()
-            state.result = state.design_session.run(request, previous if replan else "")
-        else:
-            state.result = plan_class(request, previous if replan else "", live=live)
+    with st.spinner("Checking materials and preparing the worksheet…"):
+        state.result = plan_class(request, previous if replan else "", live=live)
     # Refresh the Replan control, which depends on the new result.
     st.rerun()
 
@@ -400,63 +260,25 @@ if result["request"] != request.model_dump(mode="json") or not confirmed:
     st.stop()
 valid = result["validation"]
 if not valid["feasible"]:
-    if paused:
-        st.warning(valid["issues"][0])
-        wait = state.design_session.remaining()
-        if wait:
-            minutes, seconds = divmod(wait, 60)
-            duration_text = f"{minutes} min {seconds} sec" if minutes else f"{seconds} sec"
-            st.write(f"Wait {duration_text}, then select **Resume plan**. Selecting it early only checks the timer.")
-        else:
-            st.write("Select **Resume plan** to retry the interrupted step.")
-        st.caption("Keep this tab open. Changing the photo, class or materials discards progress. All checks must pass before review.")
-    else:
-        st.error("No plan is ready for review.")
-        for issue in valid["issues"]:
-            st.text("• " + issue)
-    with st.expander("Planning log"):
-        for event in result["trace"]:
-            st.text(event)
-    if dynamic and friction_example.available(request):
-        st.write("**Local example · Will the pencil roll or slide?**")
-        st.caption("A separate 12-minute teacher demonstration with one empty envelope and one short, blunt, round pencil. No AI call. Check both items before teaching.")
-        if paused:
-            st.caption("Opening this example discards the paused AI draft.")
-        if st.button("Open local example", key="open_friction_example"):
-            try:
-                example = friction_example.build(request)
-            except ValueError as exc:
-                st.warning(str(exc))
-            else:
-                state.pop("design_session", None)
-                state.teacher_reviewed = False
-                state.result = example
-                st.rerun()
+    st.error("No matching activity fits these settings yet.")
+    for issue in valid["issues"]:
+        st.write("•", issue)
     st.stop()
 
-template = result.get("experiment") or CATALOG[result["candidate"]]
+template = CATALOG[result["candidate"]]
 with st.container(key="results", border=True):
     st.header(template["title"], anchor=False)
-    st.caption(result["mode"] + " · Teacher review required before class")
-    if result["mode"] == friction_example.MODE:
-        st.info("You opened a prewritten activity. No AI review was performed on this example.")
     if result.get("warning"):
         st.warning(result["warning"])
     if result["attempts"] > 1:
         st.info("The first activity did not fit. An alternative is ready. See Planning log for details.")
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Shared set" if arrangement == "demo" else "Groups", valid["groups"])
+    m1.metric("Groups", valid["groups"])
     m2.metric("Activity time", f"{template['minutes']} min")
     m3.metric("Extra cost", f"PKR {valid['cost']:,.2f}")
-    m4.metric("Drafts checked" if dynamic else "Activities checked", result["attempts"])
+    m4.metric("Activities checked", result["attempts"])
     plan_tab, worksheet_tab, trace_tab = st.tabs(["Experiment plan", "Student worksheet", "Planning log"])
     with plan_tab:
-        if dynamic:
-            st.markdown("#### Investigation question")
-            st.text(template["inquiry"])
-            for label, field in [("Change", "change"), ("Keep the same", "keep_same"), ("Observe", "observe")]:
-                st.markdown("**" + label + "**")
-                st.text(template[field])
         st.markdown("#### Learning objectives")
         for text in template["objectives"]:
             st.write("•", text)
@@ -473,10 +295,7 @@ with st.container(key="results", border=True):
         st.write(template["science"])
         st.markdown("#### Expected observation")
         st.write(template["observation"])
-        if template.get("source_url"):
-            st.markdown("[" + template["source_name"] + "](" + template["source_url"] + ")")
-        else:
-            st.caption(template["source_name"])
+        st.markdown("[" + template["source_name"] + "](" + template["source_url"] + ")")
     with worksheet_tab:
         st.caption(result["assessment_source"])
         st.markdown("**Before and after**")
@@ -495,14 +314,7 @@ with st.container(key="review", border=True):
     reviewed = st.checkbox("I reviewed the activity, equipment, scientific content, worksheet and safety precautions.",
                            key="teacher_reviewed")
     if not reviewed:
-        if dynamic:
-            st.info("Review this activity before downloading it or saving a copy.")
-            st.stop()
         help_text("The PDF is marked as a draft until you confirm your review.")
-    use_db = reviewed and st.checkbox(
-        "Save a copy on this server when I select Save summary",
-        help="Optional. Saves this plan and classroom settings in SQLite, without the photo. "
-             "Only this session can list your copies. Server storage can be temporary.")
     with st.container(horizontal=True):
         try:
             pdf = make_pdf(result, reviewed)
@@ -515,17 +327,7 @@ with st.container(key="review", border=True):
             {**result, "experiment": {k: v for k, v in template.items() if k != "questions"},
              "teacher_self_review": reviewed}, indent=2, ensure_ascii=False),
             file_name="LabWithoutLab_Experiment.json", mime="application/json", on_click="ignore", icon=":material/data_object:")
-        if reviewed and st.button("Save summary", help="Keep the last five summaries in this session"):
+        if reviewed and st.button("Save summary", help="Save in this session only"):
             entry = f"{template['title']} · Grade {grade} · {students} students · PKR {valid['cost']:,.2f}"
-            if use_db:
-                from database.history import save_plan
-                from uuid import uuid4
-                if not state.get("history_id"):
-                    state.history_id = uuid4().hex
-                try:
-                    save_plan(state.history_id, entry, result, template, reviewed=reviewed)
-                except Exception:
-                    st.warning("Server storage unavailable. Your downloads still work. Uncheck server storage to save in this session only.")
-                    st.stop()
             state.history = [entry] + [s for s in state.get("history", []) if s != entry][:4]
             st.rerun()

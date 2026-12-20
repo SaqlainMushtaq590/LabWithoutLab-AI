@@ -6,16 +6,6 @@ These timings are for rehearsal with screen actions. Adjust them to the event's 
 
 Agree with the person running the app whether the demonstration is local practice or live AI. Use the correct label throughout. Check the projection, zoom and sample inventory. Keep credentials, student details and private photos off the screen.
 
-## Live photo demo
-
-Show a notebook and two pencils of different lengths. Ask the audience how they could measure the notebook without a ruler. Turn on AI, upload a clear photo and click **Identify materials**. Show that the example bottles and balloons are gone. Correct any mistaken estimates.
-
-Use Grade 7, 30 students, 40 minutes, PKR 0 and **Teacher demonstration**. Choose **Measurement and length**, confirm counts and generate. One set lets the teacher demonstrate to the whole class. Explain the investigation the model actually returned. For example, measuring one edge with different pencil lengths can show why a measurement needs a unit.
-
-Show **Planning log** and the worksheet. Describe any revision only if the log shows it. A teacher must check the activity and answers before export. If the connection fails, explicitly switch to the offline catalog rehearsal below and reset the example inventory.
-
-## Catalog rehearsal
-
 ## 0:00 to 0:35 | The classroom problem
 
 **Say**
@@ -54,7 +44,7 @@ The alternative still teaches air pressure. It uses materials already available 
 
 **Say**
 
-In live catalog mode, the AI selects from the catalog and helps draft questions. In AI design, it writes a new investigation using the confirmed materials. Python checks quantities, time, restrictions and cost. The workflow can try an alternative after a failed check. If no plan fits, the app explains the problem.
+In live mode, the AI selects from the catalog and helps draft questions. Python checks quantities, time, restrictions and cost. The workflow can try an alternative after a failed check. If no plan fits, the app explains the problem.
 
 **In practice mode**
 
@@ -68,7 +58,7 @@ The activity, precautions, worksheet and separate answer key. Keep the PDF marke
 
 **Say**
 
-Our example catalog has four activities across three topics. AI design supports 14 topics. A teacher confirms counts and reviews the science and classroom conditions. Our next step is to check the activities against local textbooks and test the workflow with teachers.
+Our example catalog has four activities across three topics. A photo can suggest counts in live mode, but a teacher must confirm them. The teacher also reviews the science and classroom conditions. Our next step is to check the activities against local textbooks and test the workflow with teachers.
 
 ## Slide text for Member 5
 

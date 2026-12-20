@@ -2,8 +2,6 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from decimal import Decimal
 
-from core.materials import EXTRA, TOPIC_NEEDS
-
 MATERIALS = {
     "plastic_bottles": "Clean flexible plastic bottles",
     "balloons": "Balloons",
@@ -16,7 +14,6 @@ MATERIALS = {
     "magnets": "Large intact classroom magnets",
     "paper_clips": "Steel paper clips",
     "pencils": "Pencils",
-    **{key: values[0] for key, values in EXTRA.items()},
 }
 
 TOPICS = ["Air pressure", "Density and buoyancy", "Magnetism"]
@@ -41,17 +38,6 @@ class TeacherRequest(BaseModel):
             if name not in MATERIALS or name == "water_ml" or not price.is_finite() or not 0 <= price <= 100000:
                 raise ValueError("Invalid confirmed unit price.")
         return self
-
-class DesignRequest(TeacherRequest):
-    topic: str
-    arrangement: Literal["demo", "groups"] = "demo"
-
-    @model_validator(mode="after")
-    def check_topic(self):
-        if self.topic not in TOPIC_NEEDS:
-            raise ValueError("Choose a supported science topic.")
-        return self
-
 
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
