@@ -77,9 +77,9 @@ def test_missing_material():
     assert result["shortages"] == ["Bulb"]
 
 
-def test_unit_mismatch_is_not_compared():
-    # Teacher ke paas 1 liters hai, experiment ko 500 ml chahiye.
-    required = [{"name": "Water", "quantity": 500, "unit": "ml"}]
+def test_incompatible_units_are_not_compared():
+    # Teacher ke paas 1 liter hai, experiment ko 500 g chahiye.
+    required = [{"name": "Water", "quantity": 500, "unit": "g"}]
 
     result = calculate_resources(make_request(TEACHER_MATERIALS), required)
 
@@ -125,7 +125,7 @@ def test_duplicate_teacher_materials_are_added_together():
     assert first_item(result)["status"] == "sufficient"
 
 
-def test_same_name_with_two_units_uses_matching_unit():
+def test_compatible_units_are_added_in_milliliters():
     materials = [
         {"name": "Water", "quantity": 1, "unit": "liters"},
         {"name": "Water", "quantity": 300, "unit": "ml"},
@@ -135,7 +135,7 @@ def test_same_name_with_two_units_uses_matching_unit():
     result = calculate_resources(make_request(materials), required)
 
     assert first_item(result)["status"] == "sufficient"
-    assert first_item(result)["available"] == 300
+    assert first_item(result)["available"] == 1300
 
 
 def test_mixed_result_is_not_feasible():
@@ -143,7 +143,7 @@ def test_mixed_result_is_not_feasible():
         {"name": "Battery", "quantity": 8, "unit": "pieces"},
         {"name": "Wire", "quantity": 10, "unit": "pieces"},
         {"name": "Bulb", "quantity": 2, "unit": "pieces"},
-        {"name": "Water", "quantity": 500, "unit": "ml"},
+        {"name": "Water", "quantity": 500, "unit": "g"},
     ]
 
     result = calculate_resources(make_request(TEACHER_MATERIALS), required)

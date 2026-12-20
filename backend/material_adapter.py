@@ -21,10 +21,12 @@ def _parse_string(text):
 
     words = match.group(2).split()
     unit = "pieces"  # default, jaise RequiredMaterial mein hai
-    if words and words[0].lower() in KNOWN_UNITS:
+    if len(words) > 1 and words[0].lower() in KNOWN_UNITS:
         unit = words[0].lower()
         words = words[1:]
 
+    elif len(words) == 1 and words[0].lower() in KNOWN_UNITS - {"cup", "cups", "packet", "packets"}:
+        return None
     # "2 cups of water" -> "of" hata do
     if words and words[0].lower() == "of":
         words = words[1:]

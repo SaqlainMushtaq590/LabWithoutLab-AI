@@ -29,29 +29,24 @@ def master_router_node(state: AgentState) -> dict:
     science = state.scientific_validation
 
     if safety and safety.status == "REJECT":
-        return {"final_status": "REJECTED"}
+        return {"final_status": "REJECTED", "feedback_for_replan": "Safety review rejected this plan."}
 
     issues = []
-    if safety and safety.status == "REVISE":
-        issues.append(f"Safety issue: {safety.rejection_or_revision_reason}")
-    if budget and not budget.within_budget:
-        issues.append(
-            f"Over budget (PKR {budget.estimated_total_pkr} > {state.request.max_budget_pkr}). "
-            f"Alternatives: {', '.join(budget.cheaper_alternatives)}"
-        )
-    if science and not science.is_scientifically_valid:
-        issues.append(f"Scientific issues: {', '.join(science.issues_found)}")
+    if not state.experiment_plan or not state.constraints_passed:
+        issues.append("A verified plan with current classroom checks is required.")
+    if not safety or safety.status != "PASS":
+        issues.append("Safety approval is missing or needs revision.")
+    if not budget or not budget.within_budget or budget.estimated_total_pkr > state.request.max_budget_pkr:
+        issues.append("The budget check is missing or failed.")
+    if not science or not science.is_scientifically_valid or science.issues_found:
+        issues.append("Scientific review is incomplete or found issues.")
+    if state.resource_analysis and state.resource_analysis.missing_critical_items:
+        issues.append("Critical resources are missing.")
 
     if not issues:
         return {"final_status": "APPROVED_FOR_TEACHER", "feedback_for_replan": ""}
-
-    if state.revision_count >= state.max_revisions:
-        return {
-            "final_status": "REJECTED",
-            "feedback_for_replan": "Max revisions reached: " + " | ".join(issues),
-        }
-
-    return {"feedback_for_replan": " | ".join(issues)}
+    return {"final_status": "REJECTED" if state.revision_count >= state.max_revisions else "PENDING",
+            "feedback_for_replan": " ".join(issues)}
 
 
 def resource_agent_node(state: AgentState) -> dict:
@@ -78,7 +73,8 @@ def experiment_planning_node(state: AgentState) -> dict:
         model=PRIMARY_MODEL,
         temperature=0.5,
     )
-    return {"experiment_plan": result}
+    return {"experiment_plan": result, "constraints_passed": False, "final_status": "PENDING",
+            "safety_validation": None, "scientific_validation": None, "budget_analysis": None}
 
 
 def budget_agent_node(state: AgentState) -> dict:
@@ -145,6 +141,8 @@ def replanning_node(state: AgentState) -> dict:
         temperature=0.4,
     )
     return {
+        "constraints_passed": False, "safety_validation": None, "scientific_validation": None,
+        "budget_analysis": None, "final_status": "PENDING",
         "experiment_plan": result,
         "revision_count": state.revision_count + 1,
     }

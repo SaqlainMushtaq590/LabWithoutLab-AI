@@ -147,3 +147,10 @@ width:76px;height:76px;color:#017F7C;border:1px solid #BDE4E1;border-radius:50%;
 .stApp [data-testid="stMainBlockContainer"]{padding-top:3.75rem}
 .stApp [data-testid="stSidebarCollapsedControl"]{background:#fff}
 }
+
+/* Use the same typography and colors for the inventory-driven design panel. */
+.stApp .st-key-design_topics{background:var(--white,#fff);border:1px solid #c9dddc!important;border-left:4px solid var(--sea)!important;border-radius:16px;padding:1.25rem}
+.stApp .st-key-design_topics h2{color:var(--ink);font-size:1.23rem;padding-bottom:.5rem}
+.stApp .st-key-design_topics [data-testid="stIconMaterial"]{color:var(--sea);vertical-align:middle}
+.stApp .st-key-design_topics [data-testid="stText"]{color:#035e5b;font-family:inherit;font-weight:600;font-size:.94rem;line-height:1.5}
+.stApp .st-key-design_topics [data-testid="stCaptionContainer"] p{color:#426467}
