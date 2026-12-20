@@ -89,6 +89,7 @@ def detect_materials_from_image(
             }
         ],
         temperature=0.1,
+        max_tokens=500,
         response_format={"type": "json_object"},
     )
 

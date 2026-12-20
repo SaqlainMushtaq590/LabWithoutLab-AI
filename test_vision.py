@@ -1,5 +1,5 @@
 import sys
-from src.agents.vision_agent import detect_materials_from_image
+from agents.vision_agent import detect_materials_from_image
 
 if len(sys.argv) < 2:
     print("Usage: python test_vision.py <path_to_image>")

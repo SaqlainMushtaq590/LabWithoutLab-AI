@@ -1,11 +1,11 @@
-from src.agents import (
+from agents import (
     AgentState,
     TeacherRequest,
     resource_agent_node,
     experiment_planning_node,
     safety_agent_node,
 )
-from src.agents.schemas import MaterialItem
+from agents.schemas import MaterialItem
 
 req = TeacherRequest(
     grade_level="Grade 6",
