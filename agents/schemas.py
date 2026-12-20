@@ -1,9 +1,16 @@
 from typing import List, Literal, Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 # ---------- INPUT ----------
+class PurchasePrice(BaseModel):
+    name: str
+    unit: str
+    price: float = Field(ge=0, allow_inf_nan=False)
+
+
 class MaterialItem(BaseModel):
+    model_config = ConfigDict(coerce_numbers_to_str=True)
     name: str
     quantity: str
     estimated_unit_cost_pkr: float = Field(default=0.0, ge=0.0)
@@ -17,6 +24,7 @@ class TeacherRequest(BaseModel):
     max_budget_pkr: float = Field(..., ge=0.0)
     num_students: int = Field(..., ge=1)
     duration_minutes: int = Field(..., ge=10)
+    purchase_prices: Optional[List[PurchasePrice]] = None
     safety_restrictions: List[str] = Field(default_factory=list)
     preferred_language: Literal["English", "Urdu"] = "English"
 
@@ -31,8 +39,8 @@ class ResourceAnalysis(BaseModel):
 
 
 class BudgetAnalysis(BaseModel):
-    estimated_total_pkr: float
-    within_budget: bool
+    estimated_total_pkr: float = Field(ge=0, allow_inf_nan=False)
+    within_budget: bool = Field(strict=True)
     cost_breakdown: List[str]
     cheaper_alternatives: List[str]
 
@@ -54,7 +62,7 @@ class ExperimentPlan(BaseModel):
 
 
 class ScientificValidationResult(BaseModel):
-    is_scientifically_valid: bool
+    is_scientifically_valid: bool = Field(strict=True)
     verified_concepts: List[str]
     issues_found: List[str]
     references_used: List[str]
@@ -94,5 +102,6 @@ class AgentState(BaseModel):
     assessment_pack: Optional[AssessmentPack] = None
     revision_count: int = 0
     max_revisions: int = 3
+    constraints_passed: bool = False
     feedback_for_replan: str = ""
     final_status: Literal["PENDING", "APPROVED_FOR_TEACHER", "REJECTED"] = "PENDING"

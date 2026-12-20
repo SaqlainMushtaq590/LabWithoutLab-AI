@@ -74,7 +74,7 @@ def prepare_photo(data):
 _ALIASES = {
     "plastic_bottles": ("plastic bottle", "plastic water bottle", "water bottle"),
     "balloons": ("balloon", "latex balloon"),
-    "cups": ("cup", "plastic cup", "clear cup", "clear plastic cup"),
+    "cups": ("cup", "plastic cup", "clear cup", "small clear cup", "small plastic cup", "clear plastic cup"),
     "bowls": ("bowl", "plastic bowl"),
     "paper_towels": ("paper towel", "paper towel sheet"),
     "wood_blocks": ("wood block", "wooden block"),
@@ -95,6 +95,11 @@ def match_detections(items):
         key = _LOOKUP.get(name)
         match = re.fullmatch(r"(?:about\s+|approximately\s+|~\s*)?(\d{1,5})(?:\s*(?:pieces?|pcs?|items?|units?))?",
                              str(item.quantity).strip(), re.I)
+        if key and not match:
+            units = {"plastic_bottles": "bottles?", "cups": "cups?", "bowls": "bowls?",
+                     "balloons": "balloons?", "pencils": "pencils?", "paper_towels": "sheets?"}
+            if key in units:
+                match = re.fullmatch(r"(\d{1,5})\s+" + units[key], str(item.quantity).strip(), re.I)
         if key and match and 0 < int(match[1]) <= 100000 - counts.get(key, 0):
             counts[key] = counts.get(key, 0) + int(match[1])
         else:
@@ -103,7 +108,6 @@ def match_detections(items):
 
 
 def identify_photo(jpeg):
-    # Member 4's client initializes on import. Do this only after the teacher clicks.
     from agents.vision_agent import detect_materials_from_image
     with TemporaryDirectory() as folder:
         path = Path(folder) / "materials.jpg"

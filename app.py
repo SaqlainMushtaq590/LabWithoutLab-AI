@@ -132,14 +132,14 @@ with st.sidebar:
         format_func=lambda key: {"latex": "Latex balloons", "water": "Water activities",
                                  "magnets": "Magnets"}[key],
         placeholder="Select restrictions", on_change=clear_confirmation)
-    live = st.toggle("AI photos & worksheets", key="live", disabled=not HAS_KEY,
+    live = st.toggle("AI planning, photos & worksheets", key="live", disabled=not HAS_KEY,
                      value=False, on_change=change_mode) and HAS_KEY
     with st.popover("Teacher guide", icon=":material/help_outline:", width="stretch"):
         st.markdown("**Planning a class**")
         st.write("Choose a topic. The example stock scales with your class until you edit it. Enter totals for all groups, with water in mL.")
         st.write("Use a blank price if you cannot obtain more. A price of 0 means extra units are free. Water must be on hand.")
         st.write("After a change, confirm the counts again. Replan checks your last activity before trying an alternative.")
-        st.write("Plans use the local science catalog. The optional AI switch enables Groq photo recognition and worksheet questions.")
+        st.write("Plans use the local science catalog. AI mode adds Groq selection, safety and science reviews, photo recognition and worksheet questions. Python always checks supplies, cost, time and restrictions.")
         if not HAS_KEY:
             st.caption("To enable AI, set GROQ_API_KEY privately on the server and restart Streamlit. Manual planning needs no key.")
         st.warning("A teacher must review all materials and supervise the class.")
@@ -148,8 +148,26 @@ with st.sidebar:
             for entry in state.history:
                 st.write(entry)
             if st.button("Clear history"):
+                if state.get("history_id"):
+                    from database.history import clear
+                    try:
+                        clear(state.history_id)
+                    except Exception:
+                        st.warning("Server copies could not be removed. Try again later.")
+                        st.stop()
                 state.history = []
                 st.rerun()
+
+    if state.get("history_id"):
+        with st.expander("Server copies for this session"):
+            from database.history import recent
+            try:
+                for row in recent(state.history_id):
+                    st.download_button("Download " + row["summary"], row["payload"],
+                                       file_name=f"lesson-{row['id']}.json", mime="application/json",
+                                       key=f"history_{row['id']}", on_click="ignore")
+            except Exception:
+                st.warning("Server history is unavailable. You can still plan a lesson.")
 
 if "inventory" not in state:
     use_inventory(sample_for(topic, students), "sample")
@@ -177,7 +195,7 @@ with st.container(key="input_row"):
     with left, st.container(key="photo_panel", border=True):
         if live:
             show_photo()
-            help_text("Generate and Replan send the grade and catalog lesson to Groq for worksheet questions.")
+            help_text("Generate and Replan send the classroom settings, confirmed supplies, prices and lesson details to Groq. Keep personal information out of the inputs.")
         else:
             groups = (students + 4) // 5
             st.header(":material/groups: Your class", anchor=False)
@@ -191,7 +209,7 @@ with st.container(key="input_row"):
             with st.container(key="privacy"):
                 with st.expander("Use a photo", icon=":material/photo_camera:"):
                     if HAS_KEY:
-                        st.write("Turn on AI photos & worksheets in the sidebar to identify materials with Groq.")
+                        st.write("Turn on AI planning, photos & worksheets in the sidebar to identify materials with Groq.")
                     else:
                         st.write("Photo recognition needs a private Groq key on the server. You can plan with manual counts now.")
                 help_text("Local mode · No AI requests.")
@@ -260,14 +278,18 @@ if result["request"] != request.model_dump(mode="json") or not confirmed:
     st.stop()
 valid = result["validation"]
 if not valid["feasible"]:
-    st.error("No matching activity fits these settings yet.")
+    st.error("No plan is ready for review.")
     for issue in valid["issues"]:
-        st.write("•", issue)
+        st.text("• " + issue)
+    with st.expander("Planning log"):
+        for event in result["trace"]:
+            st.text(event)
     st.stop()
 
 template = CATALOG[result["candidate"]]
 with st.container(key="results", border=True):
     st.header(template["title"], anchor=False)
+    st.caption(result["mode"] + " · Teacher review required before class")
     if result.get("warning"):
         st.warning(result["warning"])
     if result["attempts"] > 1:
@@ -315,6 +337,10 @@ with st.container(key="review", border=True):
                            key="teacher_reviewed")
     if not reviewed:
         help_text("The PDF is marked as a draft until you confirm your review.")
+    use_db = reviewed and st.checkbox(
+        "Save a copy on this server when I select Save summary",
+        help="Optional. Saves this plan and classroom settings in SQLite, without the photo. "
+             "Only this session can list your copies. Server storage can be temporary.")
     with st.container(horizontal=True):
         try:
             pdf = make_pdf(result, reviewed)
@@ -327,7 +353,17 @@ with st.container(key="review", border=True):
             {**result, "experiment": {k: v for k, v in template.items() if k != "questions"},
              "teacher_self_review": reviewed}, indent=2, ensure_ascii=False),
             file_name="LabWithoutLab_Experiment.json", mime="application/json", on_click="ignore", icon=":material/data_object:")
-        if reviewed and st.button("Save summary", help="Save in this session only"):
+        if reviewed and st.button("Save summary", help="Keep the last five summaries in this session"):
             entry = f"{template['title']} · Grade {grade} · {students} students · PKR {valid['cost']:,.2f}"
+            if use_db:
+                from database.history import save_plan
+                from uuid import uuid4
+                if not state.get("history_id"):
+                    state.history_id = uuid4().hex
+                try:
+                    save_plan(state.history_id, entry, result, template, reviewed=reviewed)
+                except Exception:
+                    st.warning("Server storage unavailable. Your downloads still work. Uncheck server storage to save in this session only.")
+                    st.stop()
             state.history = [entry] + [s for s in state.get("history", []) if s != entry][:4]
             st.rerun()

@@ -1,5 +1,6 @@
 # tests/test_pdf_unchecked.py
 import io
+import pytest
 
 from backend.pdf_generator import generate_experiment_pdf
 from backend.report import create_teacher_pdf
@@ -26,7 +27,7 @@ def test_empty_unchecked_list_is_skipped():
     assert build(unchecked_materials=[]).startswith(b"%PDF")
 
 
-def test_report_passes_unparsed_materials_to_pdf():
+def test_report_stops_before_writing_unparsed_materials():
     request = {
         "grade_level": "Grade 7", "subject": "Science", "topic": "Reactions",
         "available_materials": [{"name": "baking soda", "quantity": "10",
@@ -38,7 +39,7 @@ def test_report_passes_unparsed_materials_to_pdf():
 
     plain, with_flag = io.BytesIO(), io.BytesIO()
     create_teacher_pdf(request, base, plain, "APPROVED_FOR_TEACHER")
-    result = create_teacher_pdf(request, flagged, with_flag, "APPROVED_FOR_TEACHER")
-
-    assert result["checks"]["unparsed_required"] == ["a pinch of salt"]
-    assert with_flag.getvalue().startswith(b"%PDF")
+    assert plain.getvalue().startswith(b"%PDF")
+    with pytest.raises(ValueError, match="a pinch of salt"):
+        create_teacher_pdf(request, flagged, with_flag, "APPROVED_FOR_TEACHER")
+    assert not with_flag.getvalue()

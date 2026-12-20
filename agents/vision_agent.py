@@ -55,17 +55,17 @@ def detect_materials_from_image(
 
     vision_model = model or os.getenv(
         "GROQ_VISION_MODEL",
-        "meta-llama/llama-4-scout-17b-16e-instruct",
+        "qwen/qwen3.8-27b",
     )
 
     client = Groq(api_key=api_key,
-                  timeout=60.0,
+                  timeout=25.0, max_retries=0,
                   )
     base64_image = _encode_image_to_base64(image_path)
     mime_type = _get_mime_type(image_path)
 
     prompt = (
-        "Identify all usable classroom, kitchen, or household items in this photo "
+        "List each visible material once. Use singular names and counts as digits. Never guess a liquid volume. Identify all usable classroom, kitchen, or household items in this photo "
         "that could be used for a school science experiment (Grades 5-10). "
         "Return ONLY valid JSON matching this exact structure:\n"
         '{"materials": [{"name": "item name", "quantity": "estimated count or amount"}], '
@@ -89,7 +89,7 @@ def detect_materials_from_image(
             }
         ],
         temperature=0.1,
-        max_tokens=500,
+        max_tokens=1200,
         response_format={"type": "json_object"},
     )
 

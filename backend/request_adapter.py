@@ -1,8 +1,9 @@
 # backend/request_adapter.py
 # Member 4 ke TeacherRequest (dict) ko hamare ExperimentRequest mein badalta hai.
-# src.agents ko import NAHI karta. Caller request.model_dump() de.
+# Caller passes request.model_dump(). Empty stock differs from unparseable quantities.
 
 import re
+from pydantic import ValidationError
 
 from backend.material_adapter import KNOWN_UNITS
 from backend.schemas import ExperimentRequest
@@ -70,6 +71,12 @@ def convert_teacher_request(data):
             "estimated_unit_cost_pkr": item.get("estimated_unit_cost_pkr") or 0.0,
         })
 
+    if unparsed and not materials:
+        raise ValidationError.from_exception_data("ExperimentRequest", [{
+            "type": "value_error", "loc": ("available_materials",),
+            "input": data.get("available_materials"),
+            "ctx": {"error": ValueError("No provided quantity could be read.")},
+        }])
     experiment = ExperimentRequest(
         grade=parse_grade(data.get("grade_level")),
         subject=data.get("subject"),

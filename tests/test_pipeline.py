@@ -27,12 +27,12 @@ def test_everything_ok():
     result = run_checks(make_request(), make_plan(["6 baking soda"]))
     assert result["is_ok"] is True
     assert result["resources"]["is_feasible"] is True
-    assert result["budget"]["total_cost"] == 30.0
+    assert result["budget"]["total_cost"] == 0.0
     assert result["feedback_for_replan"] == ""
 
 
-def test_shortage_blocks_and_gives_feedback():
-    result = run_checks(make_request(), make_plan(["20 baking soda"]))
+def test_shortage_without_purchase_permission_blocks():
+    result = run_checks(make_request(purchase_prices=[]), make_plan(["20 baking soda"]))
     assert result["is_ok"] is False
     assert result["resources"]["shortages"] == ["baking soda"]
     assert "baking soda" in result["feedback_for_replan"]
@@ -46,20 +46,20 @@ def test_missing_material_is_flagged_without_cost():
 
 
 def test_over_budget():
-    result = run_checks(make_request(max_budget_pkr=20), make_plan(["6 baking soda"]))
+    result = run_checks(make_request(max_budget_pkr=20), make_plan(["16 baking soda"]))
     assert result["is_ok"] is False
     assert result["budget"]["is_within_budget"] is False
     assert result["budget"]["exceeded_by"] == 10.0
     assert "over the budget" in result["feedback_for_replan"]
 
 
-def test_budget_counts_only_plan_materials():
+def test_stock_does_not_count_as_a_purchase():
     request = make_request(available_materials=[
         {"name": "baking soda", "quantity": "10", "estimated_unit_cost_pkr": 5},
         {"name": "microscope", "quantity": "1", "estimated_unit_cost_pkr": 1000},
     ])
     result = run_checks(request, make_plan(["6 baking soda"]))
-    assert result["budget"]["total_cost"] == 30.0  # microscope shamil nahi
+    assert result["budget"]["total_cost"] == 0.0  # microscope shamil nahi
     assert result["is_ok"] is True
 
 

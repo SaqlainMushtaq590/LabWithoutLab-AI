@@ -9,7 +9,7 @@ class MaterialInput(BaseModel):
 
     model_config = ConfigDict(
         str_strip_whitespace=True,
-        extra="forbid"
+        extra="forbid", allow_inf_nan=False
     )
 
     name: str = Field(min_length=2, description="Material name")
@@ -36,7 +36,7 @@ class ExperimentRequest(BaseModel):
 
     model_config = ConfigDict(
         str_strip_whitespace=True,
-        extra="forbid"
+        extra="forbid", allow_inf_nan=False
     )
 
     grade: int = Field(ge=5, le=10)
@@ -45,7 +45,7 @@ class ExperimentRequest(BaseModel):
 
     topic: str = Field(min_length=3)
 
-    materials: list[MaterialInput] = Field(min_length=1)
+    materials: list[MaterialInput]
 
     budget: float = Field(ge=0)
 
