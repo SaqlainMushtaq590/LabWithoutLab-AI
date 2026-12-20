@@ -1,4 +1,4 @@
-from src.agents import (
+from agents import (
     AgentState,
     TeacherRequest,
     master_router_node,
@@ -10,7 +10,7 @@ from src.agents import (
     replanning_node,
     assessment_agent_node,
 )
-from src.agents.schemas import MaterialItem
+from agents.schemas import MaterialItem
 
 
 def run_pipeline(req: TeacherRequest, kb_context: str = ""):

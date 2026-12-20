@@ -104,7 +104,7 @@ def match_detections(items):
 
 def identify_photo(jpeg):
     # Member 4's client initializes on import. Do this only after the teacher clicks.
-    from src.agents.vision_agent import detect_materials_from_image
+    from agents.vision_agent import detect_materials_from_image
     with TemporaryDirectory() as folder:
         path = Path(folder) / "materials.jpg"
         path.write_bytes(jpeg)

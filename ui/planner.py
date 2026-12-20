@@ -66,7 +66,7 @@ def check_activity(request: TeacherRequest, item: dict):
 
 def _worksheet(request, item):
     """Limit generated content to assessment. Procedures always come from the catalog."""
-    from src.agents.llm import call_structured_llm
+    from agents.llm import call_structured_llm
     prompt = ("Create three short English concept questions with concise answers for the given "
               "grade. Use only the supplied observations and explanation. Do not suggest "
               "procedures, new materials, experiments, links or practical instructions.")
