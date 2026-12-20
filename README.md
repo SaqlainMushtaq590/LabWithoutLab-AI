@@ -26,13 +26,29 @@ Copy .env.example to a private .env only if one does not already exist. Set GROQ
 GROQ_VISION_MODEL. For Streamlit hosting, set the same variables as private top-level secrets.
 Use Python 3.12, requirements.txt and app.py. Never commit keys. Restart after changing environment variables.
 
-Turn on **AI planning, photos & worksheets**. The app sends the grade, settings, inventory, prices and catalog
-information to Groq. Identify materials sends a resized photo only on request. Avoid faces or private information.
-Confirm estimates manually. Use mL for water. Try the same demo with the --live option after configuring Groq.
+Turn on **AI planning, photos & worksheets**. Groq receives relevant class settings, inventory, prices and
+lesson details. **Identify materials** sends a resized image. Keep faces and private information out of the frame.
+Each scan, draft and review uses API quota. Access, charges and limits depend on the configured account.
+
+## Design an experiment from a photo
+
+1. Photograph a notebook and two pencils of different lengths. Use a JPG or PNG under 5 MB.
+2. Choose **Identify materials**. This opens **AI design**, replaces the example inventory and clears prices.
+   Check the counts and remove incorrect entries. Enter any water volume manually in mL. Items under
+   **Unconfirmed or unsupported** are excluded unless you enter an appropriate supported material yourself.
+3. Select **Teacher demonstration** for one shared set. Groups of up to five need one set per group.
+   Select **Measurement and length** from the topics below the inventory. Choose a grade, time and budget.
+4. Confirm quantities and prices, then select **Generate experiment**. See the plan, student worksheet and
+   planning log. **Replan** requests another design. A teacher must review the experiment and answer key
+   before unlocking exports. Never teach from an unverified draft.
+
+You can also select **AI design** and type counts without uploading an image. Remove a failed upload
+to plan manually. A failed AI request never substitutes an example lesson. To rehearse offline,
+turn off the AI toggle and use the catalog. Select **Reset** to load example counts if needed.
 
 ## How planning works
 
-The LangGraph workflow in core/workflow.py is shared by app.py and demo_engine.py.
+The catalog workflow in core/workflow.py is shared by app.py and demo_engine.py.
 core/bridge.py converts the teacher form to the agent schema and scales catalog quantities by the number of groups.
 Python checks inventory, confirmed purchases, budget, time, grade and restrictions. It prioritizes the lowest
 additional cost. A blank rate means unavailable, zero means explicitly free. Water cannot be purchased.
@@ -40,7 +56,13 @@ additional cost. A blank rate means unavailable, zero means explicitly free. Wat
 Live selection is constrained to eligible catalog IDs. Safety and science agents check the selected
 catalog activity. A revision can try one alternative. Rejection or a failed required review blocks export.
 If only the worksheet call fails, the catalog questions are shown. Local mode uses the same catalog
-and Python rules with no model calls. Procedures always come from the catalog. Neither mode certifies safety.
+and Python rules with no model calls.
+
+In **AI design**, core/materials.py filters suggested topics against positive counts and restrictions.
+The LangGraph workflow in core/design.py asks for a new experiment, variables, steps and questions.
+Python checks the declared materials, quantities, restrictions, time and costs. Separate AI calls review
+safety and science. A correctable problem can trigger one revision. A safety veto, failed review call or
+unresolved issue blocks the draft. These checks can miss mistakes and do not certify safety.
 
 Reviewed summaries stay in the session. Optional server copies use SQLite, retain up to five reviewed plans
 per session and exclude photos. Download a JSON copy before closing the session. Clear history removes the
@@ -56,5 +78,7 @@ current session's saved copies. Server storage may be temporary. No student data
 
 ## Limits
 
-Four sample activities cover three topics. Teachers verify sources, materials, actual prices and classroom suitability.
+The catalog contains four example activities across three topics. AI design currently supports 37 material
+types and 14 topics. A suggested topic may still lack enough sets for a group activity. Teachers verify
+the actual materials, estimates, equipment, class conditions, science and safety before use.
 Automated tests use simulated Groq responses. A real account and network are needed to check quotas and image accuracy.

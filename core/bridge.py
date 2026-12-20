@@ -4,6 +4,10 @@ from core.schemas import MATERIALS, TeacherRequest
 from backend.pipeline import run_checks
 
 
+def set_count(req):
+    return 1 if getattr(req, "arrangement", "") == "demo" else (req.students + 4) // 5
+
+
 def _unit(key):
     return "ml" if key == "water_ml" else "pieces"
 
@@ -23,13 +27,13 @@ def agent_request(req: TeacherRequest) -> AgentRequest:
 
 
 def catalog_plan(req: TeacherRequest, item: dict) -> ExperimentPlan:
-    groups = (req.students + 4) // 5
+    groups = set_count(req)
     return ExperimentPlan(
         title=item["title"], learning_objectives=item["objectives"],
         required_materials=[f"{q * groups} {_unit(k)} {MATERIALS[k]}" for k, q in item["materials"].items()],
         procedure_steps=item["procedure"], scientific_explanation=item["science"],
         expected_observations=[item["observation"]], safety_precautions=item["precautions"],
-        alternative_materials=[], classroom_grouping_and_timing=f"{groups} groups, {item['minutes']} minutes",
+        alternative_materials=[], classroom_grouping_and_timing=f"{groups} sets, {item['minutes']} minutes",
         teacher_approval_note="Teacher review and supervision required.",
     )
 
@@ -48,5 +52,5 @@ def check_activity(req: TeacherRequest, item: dict):
     rows = [{"Material": x["name"], "Required": int(x["required"]), "Available": int(x["available"]) if x["available"] is not None else None,
              "To acquire": int(x["shortage"]) if x["shortage"] is not None else None, "Cost (PKR)": x["additional_cost"]}
             for x in checks["resources"]["items"]]
-    return dict(feasible=not issues, issues=issues, groups=(req.students+4)//5, materials=rows,
+    return dict(feasible=not issues, issues=issues, groups=set_count(req), materials=rows,
                 cost=checks["budget"]["total_cost"])

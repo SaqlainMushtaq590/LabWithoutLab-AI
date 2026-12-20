@@ -8,7 +8,8 @@ import pandas as pd
 from PIL import Image, ImageOps
 
 from core.catalog import CATALOG
-from core.schemas import MATERIALS, TeacherRequest
+from core.materials import EXTRA
+from core.schemas import MATERIALS, DesignRequest, TeacherRequest
 
 
 def sample_for(topic, students):
@@ -30,16 +31,18 @@ _LABELS = {
 }
 
 
-def inventory_table(items):
+def inventory_table(items, *, prioritize=False):
     frame = pd.DataFrame([
         {"id": key, "Material": _LABELS.get(key, label), "Available": items.get(key, 0),
          "Unit price (PKR)": None}
         for key, label in MATERIALS.items()
     ])
+    if prioritize:
+        frame = frame.sort_values("Available", ascending=False, kind="stable").reset_index(drop=True)
     return frame.astype({"Unit price (PKR)": float})
 
 
-def make_request(edited, grade, topic, students, duration, budget, restrictions):
+def read_table(edited):
     quantities, prices = {}, {}
     for row in edited.to_dict("records"):
         key = row["id"]
@@ -50,9 +53,15 @@ def make_request(edited, grade, topic, students, duration, budget, restrictions)
         price = row["Unit price (PKR)"]
         if key != "water_ml" and pd.notna(price):
             prices[key] = str(price)
-    return TeacherRequest(grade=grade, topic=topic, students=students, duration=duration,
-                          budget=budget, materials=quantities, prices=prices,
-                          restrictions=restrictions)
+    return quantities, prices
+
+
+def make_request(edited, grade, topic, students, duration, budget, restrictions, arrangement=None):
+    quantities, prices = read_table(edited)
+    model = DesignRequest if arrangement else TeacherRequest
+    return model(**({"arrangement": arrangement} if arrangement else {}),
+                 grade=grade, topic=topic, students=students, duration=duration,
+                 budget=budget, materials=quantities, prices=prices, restrictions=restrictions)
 
 
 def prepare_photo(data):
@@ -72,16 +81,17 @@ def prepare_photo(data):
 
 # Broad detections stay visible for the teacher, but only clear matches enter the table.
 _ALIASES = {
-    "plastic_bottles": ("plastic bottle", "plastic water bottle", "water bottle"),
+    "plastic_bottles": ("plastic bottle", "plastic water bottle", "flexible plastic bottle", "empty plastic bottle"),
     "balloons": ("balloon", "latex balloon"),
-    "cups": ("cup", "plastic cup", "clear cup", "small clear cup", "small plastic cup", "clear plastic cup"),
-    "bowls": ("bowl", "plastic bowl"),
+    "cups": ("plastic cup", "clear plastic cup", "small clear cup", "small clear plastic cup", "small plastic cup"),
+    "bowls": ("plastic bowl", "large plastic bowl", "larger plastic bowl"),
     "paper_towels": ("paper towel", "paper towel sheet"),
     "wood_blocks": ("wood block", "wooden block"),
     "stones": ("stone", "smooth stone", "pebble"),
     "magnets": ("magnet", "classroom magnet"),
     "paper_clips": ("paper clip", "paperclip", "steel paper clip"),
-    "pencils": ("pencil", "wooden pencil"),
+    "pencils": ("pencil", "wooden pencil", "colored pencil", "colour pencil", "colored pencils", "colour pencils", "graphite pencil"),
+    **{key: values[1:] for key, values in EXTRA.items()},
 }
 _LOOKUP = {name + suffix: key for key, names in _ALIASES.items()
            for name in names for suffix in ("", "s")}
@@ -93,15 +103,22 @@ def match_detections(items):
     for item in items:
         name = " ".join(item.name.lower().replace("_", " ").split())
         key = _LOOKUP.get(name)
-        match = re.fullmatch(r"(?:about\s+|approximately\s+|~\s*)?(\d{1,5})(?:\s*(?:pieces?|pcs?|items?|units?))?",
+        match = re.fullmatch(r"(\d{1,5})(?:\s*(?:pieces?|pcs?|items?|units?))?",
                              str(item.quantity).strip(), re.I)
         if key and not match:
             units = {"plastic_bottles": "bottles?", "cups": "cups?", "bowls": "bowls?",
                      "balloons": "balloons?", "pencils": "pencils?", "paper_towels": "sheets?"}
             if key in units:
                 match = re.fullmatch(r"(\d{1,5})\s+" + units[key], str(item.quantity).strip(), re.I)
-        if key and match and 0 < int(match[1]) <= 100000 - counts.get(key, 0):
-            counts[key] = counts.get(key, 0) + int(match[1])
+        if key and not match:
+            named = re.fullmatch(r"(\d{1,5})\s+(.+)", str(item.quantity).strip().lower())
+            if named and _LOOKUP.get(named[2]) == key:
+                match = named
+        if key and match and 0 < int(match[1]) <= 100000:
+            # Vision can label a single object twice. Flag aliases instead of summing.
+            if key in counts:
+                other.append(f"Check duplicate detection: {item.name[:50]} ({item.quantity[:20]})")
+            counts[key] = max(counts.get(key, 0), int(match[1]))
         else:
             other.append(f"{item.name[:90]} ({str(item.quantity)[:40]})")
     return counts, other
@@ -114,4 +131,4 @@ def identify_photo(jpeg):
         path.write_bytes(jpeg)
         result = detect_materials_from_image(str(path))
     counts, other = match_detections(result.materials)
-    return counts, other, result.notes[:500]
+    return counts, other, result.notes[:500], result.suggested_topics[:5]
